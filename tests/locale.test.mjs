@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCatalog, compareCatalogs, placeholders } from '../dist/locale.mjs';
+import { parseCatalog, compareCatalogs, reportCsv, placeholders } from '../dist/locale.mjs';
 import { spawnSync } from 'node:child_process';
 const compare=(a,b)=>compareCatalogs(JSON.stringify(a),JSON.stringify(b));
 test('nested keys use collision-free JSON pointer paths',()=>assert.deepEqual([...parseCatalog('{"a/b":{"~x":"1"},"a":{"b":"2"},"a.b":"3","":"4"}').keys()],['/a~1b/~0x','/a/b','/a.b','/']));
@@ -41,4 +41,15 @@ test('missing Arabic plural form and renamed placeholder have separate paths',()
     {kind:'missing',key:'/files/two'},
     {kind:'placeholder',key:'/files/few',missing:['{user}'],extra:['{owner}']}
   ]);
+});
+test('CSV quotes multiline keys and exports only findings and tokens',()=>{
+  const report=compare({'a,"b"\nc':'Hello {name}'},{'a,"b"\nc':'Hi {user}'});
+  assert.equal(reportCsv(report),'kind,key,missing,extra\r\n"placeholder","/a,""b""\nc","{name}","{user}"\r\n');
+});
+test('CSV neutralizes formula prefixes without changing the JSON report',()=>{
+  for(const key of ['=1+1','+1','-1','@SUM(A1)','\ttext','\rtext','\ntext','  =1']){
+    const report={findings:[{kind:'missing',key}]};
+    assert.equal(reportCsv(report),`kind,key,missing,extra\r\n"missing","'${key}","",""\r\n`);
+    assert.equal(report.findings[0].key,key);
+  }
 });

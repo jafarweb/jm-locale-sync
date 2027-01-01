@@ -84,3 +84,13 @@ export function compareCatalogs(source, target) {
   for (const f of findings) counts[f.kind]++;
   return { schemaVersion: 1, sourceKeys: a.size, targetKeys: b.size, matched, coverage: a.size ? Math.round(matched / a.size * 100) : null, counts, findings };
 }
+
+export function reportCsv({ findings }) {
+  function cell(value) {
+    const safe = /^[\t\r\n]|^\s*[=+@\-＝＋＠－]/u.test(value) ? "'" + value : value;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  }
+  const rows = findings.map(({ kind, key, missing = [], extra = [] }) =>
+    [kind, key, missing.join(', '), extra.join(', ')].map(cell).join(','));
+  return ['kind,key,missing,extra', ...rows].join('\r\n') + '\r\n';
+}
